@@ -12,11 +12,13 @@ const INITIAL = { name: '', email: '', phone: '', message: '', smsConsent: false
 
 export default function Inquiry() {
   const [fields, setFields] = useState(INITIAL);
-  const [status, setStatus] = useState('idle'); // idle | submitting | success | error
+  const [status, setStatus] = useState('idle'); // idle | submitting | success | email-ready | error
+  const [emailUrl, setEmailUrl] = useState('');
 
   const set = (key) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setFields(prev => ({ ...prev, [key]: value }));
+    if (status === 'email-ready') setStatus('idle');
   };
 
   const handleSubmit = async (e) => {
@@ -45,10 +47,9 @@ export default function Inquiry() {
       const body = encodeURIComponent(
         `Name: ${fields.name}\nEmail: ${fields.email}\nPhone: ${fields.phone || 'N/A'}\n\n${fields.message}\n\nSMS consent: ${fields.smsConsent ? 'Yes' : 'No'}`
       );
-      if (typeof window !== 'undefined') {
-        window.location.href = `mailto:${homepageConfig.contactInfo.email}?subject=Consulting%20Inquiry&body=${body}`;
-      }
-      setStatus('success');
+      // Offer an explicit link: opening an email client is not delivery confirmation.
+      setEmailUrl(`mailto:${homepageConfig.contactInfo.email}?subject=Consulting%20Inquiry&body=${body}`);
+      setStatus('email-ready');
     }
   };
 
@@ -149,7 +150,7 @@ export default function Inquiry() {
             />
           </div>
 
-          {/* SMS opt-in — required for Twilio toll-free verification */}
+          {/* SMS permission is separate from submitting an inquiry. */}
           <div className={styles.consentRow}>
             <input
               id="smsConsent"
@@ -157,16 +158,23 @@ export default function Inquiry() {
               type="checkbox"
               checked={fields.smsConsent}
               onChange={set('smsConsent')}
-              required
             />
             <label htmlFor="smsConsent" className={styles.consentLabel}>
-              I agree to receive SMS messages from 5L Labs regarding my inquiry and project
+              (Optional) I agree to receive SMS messages from 5L Labs regarding my inquiry and project
               updates at the phone number provided. Message &amp; data rates may apply.
               Message frequency varies. Reply <strong>STOP</strong> to opt out at any time,{' '}
               <strong>HELP</strong> for help. View our{' '}
               <Link to="/privacy-policy">Privacy Policy</Link>.
             </label>
           </div>
+
+          {status === 'email-ready' && (
+            <div role="status">
+              <p>Your inquiry has not been sent. Open your email app, review the draft, and send it there.</p>
+              <a href={emailUrl}>Open email draft</a>
+              <p>If no email app opens, copy your message from the form and email {homepageConfig.contactInfo.email}. Your entries stay here.</p>
+            </div>
+          )}
 
           {status === 'error' && (
             <div className={styles.errorMsg} role="alert">
@@ -182,7 +190,7 @@ export default function Inquiry() {
             className={styles.submit}
             disabled={status === 'submitting'}
           >
-            {status === 'submitting' ? (<><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className={styles.spinner} aria-hidden="true"><circle cx="12" cy="12" r="10" strokeOpacity="0.25" /><path d="M12 2a10 10 0 0 1 10 10" /></svg>Sending…</>) : (<>./send-inquiry <span aria-hidden="true">→</span></>)}
+            {status === 'submitting' ? (<><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className={styles.spinner} aria-hidden="true"><circle cx="12" cy="12" r="10" strokeOpacity="0.25" /><path d="M12 2a10 10 0 0 1 10 10" /></svg>Sending…</>) : (<>{FORMSPREE_ID ? './send-inquiry' : 'Prepare email draft'} <span aria-hidden="true">→</span></>)}
           </button>
 
         </form>
