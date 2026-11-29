@@ -1,7 +1,5 @@
-#!/bin/bash
-source .env
-
-curl $PUSH_URL
-
-render logs -o text --tail -r $RENDER_SERVICE
-open https://preview-5l-labs-com.onrender.com/
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
+# Local preview only. This never calls a deployment hook or requires credentials.
+exec npm start -- --host 0.0.0.0 --port "${PORT:-3000}" --no-open "$@"
