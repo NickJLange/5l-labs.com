@@ -58,26 +58,34 @@ function getAllPosts() {
             if (!file.endsWith('.md') && !file.endsWith('.mdx')) return;
 
             const match = file.match(DATE_REGEX);
-            if (!match) return;
-            const [_, yearStr, monthStr, dayStr] = match;
-            const date = new Date(`${yearStr}-${monthStr}-${dayStr}`);
-
             const raw = fs.readFileSync(path.join(dirPath, file), 'utf-8');
             const { data, content: markdownContent } = matter(raw);
+
+            // Homepage/archive are public discovery surfaces, including in previews.
+            if (data.draft || data.unlisted) return;
+            if (!match && !data.date) return;
+            // Docusaurus treats string publication dates as UTC, independent of host TZ.
+            const date = new Date(typeof data.date === 'string' ? `${data.date}Z` : data.date ?? `${match[0]}Z`);
+            if (Number.isNaN(date.getTime())) {
+                throw new Error(`Invalid publication date in ${dir}/${file}`);
+            }
+            const dateLabel = date.toISOString().slice(0, 10);
 
             const slug = data.slug ||
                 file.replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.(md|mdx)$/, '');
 
+            // Docusaurus derives the default route from the filename, not front-matter date.
+            const defaultSlug = match ? `${match[0].replace(/-/g, '/')}/${slug}` : slug;
             const url = data.slug
-                ? `/${routeBase}/${data.slug}`
-                : `/${routeBase}/${yearStr}/${monthStr}/${dayStr}/${slug}`;
+                ? `/${routeBase}/${data.slug.replace(/^\/+/, '')}`
+                : `/${routeBase}/${defaultSlug}`;
 
             let excerpt = data.description || stripMarkdown(markdownContent);
             if (excerpt.length > 550) excerpt = excerpt.substring(0, 550) + '...';
 
             posts.push({
                 date:      date.toISOString(),
-                dateLabel: `${yearStr}-${monthStr}-${dayStr}`,
+                dateLabel,
                 title:     data.title || slug,
                 area,
                 type:      data.type || 'writing',
@@ -92,6 +100,7 @@ function getAllPosts() {
 
 const allPosts = getAllPosts();
 
+fs.mkdirSync(path.dirname(ALL_OUTPUT), { recursive: true });
 fs.writeFileSync(ALL_OUTPUT, JSON.stringify(allPosts, null, 2));
 console.log(`All posts generated: ${allPosts.length} entries`);
 

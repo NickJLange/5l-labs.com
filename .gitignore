@@ -35,3 +35,9 @@ src/generated/latest-post.json
 
 # Local Claude Code settings (contain machine-specific absolute paths)
 openspec/tooling/claude/settings.local.json
+
+# Local preview and test output
+.amp/in/
+.amp/portals/
+test-results/
+playwright-report/

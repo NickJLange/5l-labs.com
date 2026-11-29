@@ -78,7 +78,7 @@ def get_embedding(text, api_base, api_key, model, session=None):
             max_size = 10 * 1024 * 1024
             content_chunks = []
             current_size = 0
-            for chunk in response.iter_content(chunk_size=8192, decode_unicode=True):
+            for chunk in response.iter_content(chunk_size=8192):
                 if chunk:
                     content_chunks.append(chunk)
                     current_size += len(chunk)
@@ -86,7 +86,7 @@ def get_embedding(text, api_base, api_key, model, session=None):
                         logger.error(f"Error getting embedding: Response exceeds limit {max_size}")
                         return None
 
-            full_content = "".join(content_chunks)
+            full_content = b"".join(content_chunks)
             embedding_data = json.loads(full_content)
             return embedding_data["data"][0]["embedding"]
     except requests.exceptions.RequestException as e:
@@ -98,7 +98,7 @@ def get_embedding(text, api_base, api_key, model, session=None):
 
 
 def get_page_content(
-    url, base_url, max_size=10 * 1024 * 1024, max_redirects=5, session=None
+    url, base_url, max_size=10 * 1024 * 1024, max_redirects=5, session=None, as_bytes=False
 ):  # 10MB limit
     """
     Fetches the text content of a web page with a size limit and safe redirect following.
@@ -188,9 +188,7 @@ def get_page_content(
 
                 content_chunks = []
                 current_size = 0
-                for chunk in response.iter_content(
-                    chunk_size=8192, decode_unicode=True
-                ):
+                for chunk in response.iter_content(chunk_size=8192):
                     if chunk:
                         content_chunks.append(chunk)
                         current_size += len(chunk)
@@ -199,7 +197,11 @@ def get_page_content(
                                 f"Skipping {url}: Content size exceeds limit {max_size}"
                             )
                             return None
-                return "".join(content_chunks)
+                content = b"".join(content_chunks)
+                # The sitemap parser needs original bytes to honor XML encoding declarations.
+                if as_bytes:
+                    return content
+                return content.decode(response.encoding or "utf-8", errors="replace")
 
         except requests.exceptions.RequestException as e:
             logger.error(f"Error fetching page content from {url}: {e}")
@@ -362,12 +364,12 @@ def main():
 
     with requests.Session() as session:
         sitemap_content = get_page_content(
-            sitemap_url, embedding_content_base_url, session=session
+            sitemap_url, embedding_content_base_url, session=session, as_bytes=True
         )
 
     if not sitemap_content:
         logger.error(f"Failed to fetch sitemap from {sitemap_url}")
-        logger.error("Make sure the dev server is running with: bun run start")
+        logger.error("Build with npm run build, then run npm run serve -- --port 3000")
         return
 
     try:
@@ -434,7 +436,8 @@ def main():
                 try:
                     with open(expected_file_path, 'r') as f:
                         existing_data = json.load(f)
-                    if existing_data.get("metadata", {}).get("content_hash") == content_hash:
+                    metadata = existing_data.get("metadata", {})
+                    if metadata.get("content_hash") == content_hash and metadata.get("model") == model:
                         logger.debug(f"Skipping {url} - embedding already exists and content is unchanged")
                         skipped_count += 1
                         continue

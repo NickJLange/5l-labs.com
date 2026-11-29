@@ -2,10 +2,15 @@ import sys
 import os
 from pathlib import Path
 import shutil
+import io
+import json
+import tempfile
+import unittest
 from unittest.mock import MagicMock, patch
+from requests import Response
 
 # Ensure we can import the script
-sys.path.append('scripts')
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate_embeddings
 
 def verify_path_traversal():
@@ -103,7 +108,7 @@ def verify_response_size_limit():
         mock_resp.raise_for_status.return_value = None
         # Generator yielding 1MB chunks
         def oversized_generator():
-            chunk = "A" * (1024 * 1024) # 1MB
+            chunk = b"A" * (1024 * 1024) # 1MB
             for _ in range(15): # 15MB total
                 yield chunk
 
@@ -199,7 +204,8 @@ def verify_redirect_protection():
         mock_resp_2.status_code = 200
         mock_resp_2.is_redirect = False
         mock_resp_2.headers = {'Content-Type': 'text/html'}
-        mock_resp_2.iter_content.return_value = iter(["Success"])
+        mock_resp_2.encoding = 'utf-8'
+        mock_resp_2.iter_content.return_value = iter([b"Success"])
 
         mock_get.side_effect = [mock_resp_1, mock_resp_2]
 
@@ -243,7 +249,8 @@ def verify_content_type_check():
         mock_resp.is_redirect = False
         mock_resp.headers = {'Content-Type': 'text/html'}
         mock_resp.raise_for_status.return_value = None
-        mock_resp.iter_content.return_value = iter(["<html>Content</html>"])
+        mock_resp.encoding = 'utf-8'
+        mock_resp.iter_content.return_value = iter([b"<html>Content</html>"])
         mock_get.return_value = mock_resp
 
         result = generate_embeddings.get_page_content("http://example.com/page.html", base_url)
@@ -261,7 +268,8 @@ def verify_content_type_check():
         mock_resp.is_redirect = False
         mock_resp.headers = {'Content-Type': 'text/html; charset=utf-8'}
         mock_resp.raise_for_status.return_value = None
-        mock_resp.iter_content.return_value = iter(["<html>UTF-8 Content</html>"])
+        mock_resp.encoding = 'utf-8'
+        mock_resp.iter_content.return_value = iter([b"<html>UTF-8 Content</html>"])
         mock_get.return_value = mock_resp
 
         result = generate_embeddings.get_page_content("http://example.com/utf8.html", base_url)
@@ -285,7 +293,7 @@ def verify_embedding_response_size_limit():
         mock_resp.raise_for_status.return_value = None
         # Generator yielding 1MB chunks
         def oversized_generator():
-            chunk = "A" * (1024 * 1024) # 1MB
+            chunk = b"A" * (1024 * 1024) # 1MB
             for _ in range(15): # 15MB total
                 yield chunk
 
@@ -301,7 +309,7 @@ def verify_embedding_response_size_limit():
 
     return True
 
-if __name__ == "__main__":
+def verify_existing_checks():
     success = True
     if not verify_path_traversal():
         success = False
@@ -316,5 +324,70 @@ if __name__ == "__main__":
 
     if not verify_embedding_response_size_limit():
         success = False
-    if not success:
-        sys.exit(1)
+    return success
+
+
+def response(body, content_type, encoding=None):
+    result = Response()
+    result.status_code = 200
+    result.headers['Content-Type'] = content_type
+    result.encoding = encoding
+    result.raw = io.BytesIO(body)
+    return result
+
+
+class ResponseAndCacheTests(unittest.TestCase):
+    def test_xml_preserves_encoding_declaration(self):
+        body = '<?xml version="1.0" encoding="iso-8859-1"?><title>café</title>'.encode('iso-8859-1')
+        with patch('requests.get', return_value=response(body, 'application/xml')):
+            result = generate_embeddings.get_page_content('http://example.test/sitemap.xml', 'http://example.test', as_bytes=True)
+        self.assertEqual(generate_embeddings.ET.fromstring(result).text, 'café')
+
+    def test_html_limit_counts_bytes_and_accepts_exact_boundary(self):
+        body = '日本'.encode('utf-8')
+        for limit, expected in [(6, '日本'), (5, None)]:
+            with self.subTest(limit=limit), patch('requests.get', return_value=response(body, 'text/html', 'utf-8')):
+                result = generate_embeddings.get_page_content('http://example.test/page', 'http://example.test', max_size=limit)
+                self.assertEqual(result, expected)
+
+    def test_embedding_json_without_charset_and_size_boundary(self):
+        valid = b'{"data":[{"embedding":[0.125,-0.75]}]}'
+        limit = 10 * 1024 * 1024
+        for body, expected in [(valid, [0.125, -0.75]), (valid.ljust(limit), [0.125, -0.75]), (valid.ljust(limit + 1), None)]:
+            with self.subTest(size=len(body)), patch('requests.post', return_value=response(body, 'application/json')):
+                self.assertEqual(generate_embeddings.get_embedding('hello', 'http://example.test', '', 'model-a'), expected)
+
+    def test_cache_reuses_only_same_content_and_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = {'settings': {
+                'model': 'model-a', 'embedding_api_url': 'http://example.test/v1',
+                'embedding_content_base_url': 'http://example.test',
+                'replacement_base_url': 'https://site.test', 'embeddings_dir': directory,
+            }}
+            sitemap = b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://site.test/post</loc></url></urlset>'
+            with patch.dict(os.environ, {}, clear=True), patch('generate_embeddings.toml.load', return_value=config):
+                for model, page, vector, expected in [
+                    ('model-a', 'original page', [0.1, 0.2], [0.1, 0.2]),
+                    ('model-a', 'original page', [9.0, 8.0], [0.1, 0.2]),
+                    ('model-b', 'original page', [-0.3, 0.4, 0.5], [-0.3, 0.4, 0.5]),
+                    ('model-b', 'changed page', [0.6, 0.7, 0.8], [0.6, 0.7, 0.8]),
+                ]:
+                    config['settings']['model'] = model
+                    with patch('generate_embeddings.get_page_content', side_effect=[sitemap, page]), patch('generate_embeddings.get_embedding', return_value=vector):
+                        generate_embeddings.main()
+                    saved = json.loads(Path(directory, 'post.embedding.json').read_text())
+                    self.assertEqual(saved['metadata']['model'], model)
+                    self.assertEqual(saved['content'][0]['embeddings'][0]['vector'], expected)
+
+
+if __name__ == '__main__':
+    # Legacy checks use relative paths; never let them write into real embedding data.
+    original_cwd = Path.cwd()
+    with tempfile.TemporaryDirectory() as directory:
+        try:
+            os.chdir(directory)
+            success = verify_existing_checks()
+        finally:
+            os.chdir(original_cwd)
+    result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(ResponseAndCacheTests))
+    sys.exit(0 if success and result.wasSuccessful() else 1)
