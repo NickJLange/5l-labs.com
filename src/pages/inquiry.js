@@ -169,7 +169,7 @@ export default function Inquiry() {
           </div>
 
           {status === 'email-ready' && (
-            <div role="status">
+            <div role="status" className={styles.notice}>
               <p>Your inquiry has not been sent. Open your email app, review the draft, and send it there.</p>
               <a href={emailUrl}>Open email draft</a>
               <p>If no email app opens, copy your message from the form and email {homepageConfig.contactInfo.email}. Your entries stay here.</p>

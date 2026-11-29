@@ -138,6 +138,14 @@
   border-radius: 3px;
 }
 
+.notice {
+  font-size: 13px;
+  color: var(--text-muted);
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--brand-primary) 45%, transparent);
+  border-radius: 3px;
+}
+
 /* ── Footer ── */
 .footer {
   margin-top: 32px;

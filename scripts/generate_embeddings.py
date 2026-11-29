@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import hashlib
+import re
 from datetime import datetime
 
 try:
@@ -95,6 +96,21 @@ def get_embedding(text, api_base, api_key, model, session=None):
     except Exception as e:
         logger.error(f"Error getting embedding: Failed to process response: {e}")
         return None
+
+
+def decode_page_content(content: bytes, content_type: str, response) -> str:
+    """Decode fetched bytes, honoring HTTP charset, then XML declarations.
+
+    requests reports ISO-8859-1 for text/* responses without a charset, which
+    would silently corrupt UTF-8 pages; UTF-8 is the safer web default. XML
+    families may declare their own encoding in the prolog instead.
+    """
+    if "charset=" in content_type:
+        return content.decode(response.encoding or "utf-8", errors="replace")
+    declaration = re.search(rb'encoding=["\']([A-Za-z0-9._-]+)["\']', content[:200])
+    if declaration:
+        return content.decode(declaration.group(1).decode("ascii"), errors="replace")
+    return content.decode("utf-8", errors="replace")
 
 
 def get_page_content(
@@ -201,7 +217,7 @@ def get_page_content(
                 # The sitemap parser needs original bytes to honor XML encoding declarations.
                 if as_bytes:
                     return content
-                return content.decode(response.encoding or "utf-8", errors="replace")
+                return decode_page_content(content, content_type, response)
 
         except requests.exceptions.RequestException as e:
             logger.error(f"Error fetching page content from {url}: {e}")
@@ -387,6 +403,17 @@ def main():
 
     if not urls:
         logger.warning("No URLs found in sitemap")
+        return
+
+    # Fail fast when the sitemap host and replacement_base_url disagree, instead of
+    # silently skipping every URL (e.g. sitemap uses www.5l-labs.com but the config
+    # recorded the apex domain).
+    if not any(u.startswith(replacement_base_url) for u in urls):
+        logger.error(
+            f"No sitemap URLs start with replacement_base_url '{replacement_base_url}'. "
+            "Set replacement_base_url in scripts/config.toml to the site URL used by the "
+            "built sitemap (see url in docusaurus.config.js, e.g. https://www.5l-labs.com)."
+        )
         return
 
     logger.info(f"Found {len(urls)} URLs in sitemap")

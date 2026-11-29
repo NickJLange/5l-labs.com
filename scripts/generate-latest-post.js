@@ -10,6 +10,12 @@ const BLOG_DIRS = Object.keys(AREA_LABELS);
 const LATEST_OUTPUT = path.join(__dirname, '../src/generated/latest-post.json');
 const ALL_OUTPUT    = path.join(__dirname, '../src/generated/all-posts.json');
 
+// Strings ending in Z or a ±HH:MM/±HHMM offset already carry a timezone.
+const HAS_TIMEZONE_RE = /(?:Z|[+-]\d{2}:?\d{2})$/;
+// Docusaurus converts quoted "true"/"false" front-matter strings to booleans;
+// mirror that so draft: "false" stays public.
+const isFlagged = value => value === true || value === 'true';
+
 // Supports both <!-- truncate --> (.md) and {/* truncate */} (.mdx)
 const TRUNCATE_RE    = /(?:<!-- truncate -->|\{\/\* truncate \*\/\})[\s\S]*$/;
 // ⚡ Bolt Perf: Combine independent regex replacements to reduce string passes. Line-start dependent regexes are kept separate to prevent nesting regressions.
@@ -62,10 +68,14 @@ function getAllPosts() {
             const { data, content: markdownContent } = matter(raw);
 
             // Homepage/archive are public discovery surfaces, including in previews.
-            if (data.draft || data.unlisted) return;
+            if (isFlagged(data.draft) || isFlagged(data.unlisted)) return;
             if (!match && !data.date) return;
-            // Docusaurus treats string publication dates as UTC, independent of host TZ.
-            const date = new Date(typeof data.date === 'string' ? `${data.date}Z` : data.date ?? `${match[0]}Z`);
+            // Docusaurus treats timezone-less publication dates as UTC, independent of host TZ.
+            const date = new Date(
+                typeof data.date === 'string'
+                    ? (HAS_TIMEZONE_RE.test(data.date) ? data.date : `${data.date}Z`)
+                    : data.date ?? `${match[0]}Z`,
+            );
             if (Number.isNaN(date.getTime())) {
                 throw new Error(`Invalid publication date in ${dir}/${file}`);
             }
@@ -77,7 +87,7 @@ function getAllPosts() {
             // Docusaurus derives the default route from the filename, not front-matter date.
             const defaultSlug = match ? `${match[0].replace(/-/g, '/')}/${slug}` : slug;
             const url = data.slug
-                ? `/${routeBase}/${data.slug.replace(/^\/+/, '')}`
+                ? `/${routeBase}/${String(data.slug).replace(/^\/+/, '')}`
                 : `/${routeBase}/${defaultSlug}`;
 
             let excerpt = data.description || stripMarkdown(markdownContent);

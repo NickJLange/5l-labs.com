@@ -89,11 +89,15 @@ deliberately with `uv pip compile --universal scripts/requirements.txt -o script
 To generate embeddings, build and serve the site on port 3000, configure
 `scripts/config.toml`, then run `.venv/bin/python scripts/generate_embeddings.py`
 **from the repository root**. The sitemap comes from the production build, not the
-development server. `OPENAI_API_BASE`, `OPENAI_API_KEY`, and `EMBEDDING_MODEL` override
+development server. `replacement_base_url` must match the `url` in
+`docusaurus.config.js` (currently `https://www.5l-labs.com`); the generator fails
+fast with a clear error when the two disagree. `OPENAI_API_BASE`, `OPENAI_API_KEY`,
+and `EMBEDDING_MODEL` override
 API settings; keep secrets outside tracked files. A compatible local Ollama endpoint
 works without the optional Python Ollama client. Cache reuse requires matching
-content and model name; changing weights behind the same name requires clearing the
-corresponding cache explicitly. The script writes into `embeddings`, not its static copy.
+content and model name; changing weights behind the same name requires deleting the
+affected `embeddings/<path>.embedding.json` files (or the whole `embeddings/`
+output) before regenerating. The script writes into `embeddings`, not its static copy.
 
 ## Validation and deployment are separate
 

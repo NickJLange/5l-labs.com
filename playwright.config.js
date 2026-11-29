@@ -15,7 +15,8 @@ module.exports = defineConfig({
     },
     projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
     webServer: process.env.PLAYWRIGHT_BASE_URL ? undefined : {
-        command: 'npm run serve -- --host 127.0.0.1 --port 4173 --no-open',
+        // Builds first so a fresh checkout works and a stale build is never tested silently.
+        command: 'npm run build && npm run serve -- --host 127.0.0.1 --port 4173 --no-open',
         url: 'http://127.0.0.1:4173',
         reuseExistingServer: false,
     },

@@ -34,20 +34,32 @@ test('public metadata respects publication controls, dates, slugs, and excerpts'
     write('blog-self-hosted-iot/2025-02-01-draft.md', '---\ntitle: Secret draft\ndraft: true\n---\nSecret text');
     write('blog-self-hosted-iot/2025-03-01-unlisted.mdx', '---\ntitle: Unlisted\nunlisted: true\n---\nPrivate excerpt');
     write('blog-self-hosted-iot/2025-04-01-explicit.mdx', '---\ntitle: Explicit slug\nslug: /nested/post\ndescription: Custom excerpt\n---\nBody');
+    write('blog-self-hosted-iot/2025-05-01-offset.md', '---\ntitle: TZ offset\ndate: "2026-05-03T12:00:00+09:00"\n---\nBody');
+    write('blog-self-hosted-iot/2025-06-01-numeric.md', '---\ntitle: Numeric slug\nslug: 2025\n---\nBody');
+    write('blog-self-hosted-iot/2025-07-01-quoted-false.md', '---\ntitle: Quoted false\ndraft: "false"\n---\nBody');
+    write('blog-self-hosted-iot/2025-08-01-quoted-true.md', '---\ntitle: Quoted true\nunlisted: "true"\n---\nHidden');
     write('blog-self-hosted-iot/frontmatter-only.md', '---\ntitle: Frontmatter date\ndate: "2024-12-02 23:30:00"\n---\nOlder');
     run();
     const posts = read('all-posts.json');
-    assert.deepEqual(posts.map(p => p.title), ['Published', 'Explicit slug', 'Frontmatter date']);
+    assert.deepEqual(posts.map(p => p.title),
+        ['TZ offset', 'Published', 'Quoted false', 'Numeric slug', 'Explicit slug', 'Frontmatter date']);
+    // An existing timezone suffix is preserved, not double-appended.
+    assert.equal(posts[0].date, '2026-05-03T03:00:00.000Z');
     assert.equal(posts[0].dateLabel, '2026-05-03');
-    assert.equal(posts[0].url, '/self-hosted-iot/2025/01/01/published');
-    assert.equal(posts[0].excerpt, 'A useful link.');
-    assert.equal(posts[1].url, '/self-hosted-iot/nested/post');
-    assert.equal(posts[1].excerpt, 'Custom excerpt');
-    assert.equal(posts[2].url, '/self-hosted-iot/frontmatter-only');
-    assert.equal(posts[2].date, '2024-12-02T23:30:00.000Z');
+    assert.equal(posts[1].dateLabel, '2026-05-03');
+    assert.equal(posts[1].url, '/self-hosted-iot/2025/01/01/published');
+    assert.equal(posts[1].excerpt, 'A useful link.');
+    // A quoted "false" publication flag stays public; quoted "true" stays excluded.
+    assert.equal(posts[2].title, 'Quoted false');
+    // A numeric front-matter slug must not crash generation.
+    assert.equal(posts[3].url, '/self-hosted-iot/2025');
+    assert.equal(posts[4].url, '/self-hosted-iot/nested/post');
+    assert.equal(posts[4].excerpt, 'Custom excerpt');
+    assert.equal(posts[5].url, '/self-hosted-iot/frontmatter-only');
+    assert.equal(posts[5].date, '2024-12-02T23:30:00.000Z');
     assert.deepEqual(read('latest-post.json'), {
-        date: '2026-05-03T00:00:00.000Z', title: 'Published',
-        content: 'A useful link.', url: '/self-hosted-iot/2025/01/01/published',
+        date: '2026-05-03T03:00:00.000Z', title: 'TZ offset',
+        content: 'Body', url: '/self-hosted-iot/2025/05/01/offset',
     });
 });
 
@@ -69,4 +81,16 @@ test('fresh and warm preparation remove stale assets and handle empty content', 
     fs.rmSync(path.join(root, 'embeddings'), { recursive: true });
     run();
     assert.equal(fs.existsSync(path.join(root, 'static/embeddings')), false);
+});
+
+test('symlinked embedding checkouts copy as real files without git metadata', t => {
+    const { root, write, run } = fixture(t);
+    write('embeddings-real/keep.embedding.json', '{"vector":[1]}');
+    write('embeddings-real/.gitignore', 'node_modules');
+    fs.symlinkSync(path.join(root, 'embeddings-real'), path.join(root, 'embeddings'), 'dir');
+    run();
+    const copied = path.join(root, 'static/embeddings');
+    assert.equal(fs.lstatSync(copied).isSymbolicLink(), false);
+    assert.equal(fs.readFileSync(path.join(copied, 'keep.embedding.json'), 'utf8'), '{"vector":[1]}');
+    assert.equal(fs.existsSync(path.join(copied, '.gitignore')), false);
 });

@@ -16,6 +16,8 @@ if [[ "$(node --version)" != "v$node_version" || "$(npm --version)" != "${npm_pa
     npm pkg set --prefix "$toolchain" --json 'allowScripts.node=true'
     npm install --prefix "$toolchain" --no-audit --no-fund "node@$node_version" "$npm_package"
 fi
+# Bash caches command paths; drop the stale system-npm entry so the pinned one is used.
+hash -r
 
 # Later tool calls and supervised services run in separate login shells.
 profile_line='export PATH="$HOME/.local/share/5l-labs-node/node_modules/.bin:$PATH"'
@@ -32,6 +34,8 @@ if [[ ! -x .venv/bin/python ]]; then
 fi
 time uv pip sync --python .venv/bin/python scripts/requirements.lock
 echo 'Installing browser used by portable UI tests...'
-time npx playwright install chromium
+# --with-deps needs root for system libraries; environments that already ship
+# them (e.g. Amp orbs) fall back to the plain browser download.
+time npx playwright install --with-deps chromium 2>/dev/null || time npx playwright install chromium
 npm run prepare:site
 echo 'Ready. Start previews with amp orb services ensure.'

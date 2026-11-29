@@ -343,6 +343,18 @@ class ResponseAndCacheTests(unittest.TestCase):
             result = generate_embeddings.get_page_content('http://example.test/sitemap.xml', 'http://example.test', as_bytes=True)
         self.assertEqual(generate_embeddings.ET.fromstring(result).text, 'café')
 
+    def test_html_without_charset_decodes_utf8(self):
+        # requests reports ISO-8859-1 for text/* without a charset; UTF-8 must win instead.
+        with patch('requests.get', return_value=response('日本'.encode('utf-8'), 'text/html')):
+            result = generate_embeddings.get_page_content('http://example.test/page', 'http://example.test')
+        self.assertEqual(result, '日本')
+
+    def test_xml_declaration_decodes_text_without_http_charset(self):
+        body = '<?xml version="1.0" encoding="iso-8859-1"?><title>café</title>'.encode('iso-8859-1')
+        with patch('requests.get', return_value=response(body, 'application/xml')):
+            result = generate_embeddings.get_page_content('http://example.test/sitemap.xml', 'http://example.test')
+        self.assertEqual(result, '<?xml version="1.0" encoding="iso-8859-1"?><title>café</title>')
+
     def test_html_limit_counts_bytes_and_accepts_exact_boundary(self):
         body = '日本'.encode('utf-8')
         for limit, expected in [(6, '日本'), (5, None)]:
@@ -356,6 +368,23 @@ class ResponseAndCacheTests(unittest.TestCase):
         for body, expected in [(valid, [0.125, -0.75]), (valid.ljust(limit), [0.125, -0.75]), (valid.ljust(limit + 1), None)]:
             with self.subTest(size=len(body)), patch('requests.post', return_value=response(body, 'application/json')):
                 self.assertEqual(generate_embeddings.get_embedding('hello', 'http://example.test', '', 'model-a'), expected)
+
+    def test_sitemap_host_mismatch_fails_fast(self):
+        # A sitemap host different from replacement_base_url must abort with a clear
+        # error instead of silently skipping every URL.
+        with tempfile.TemporaryDirectory() as directory:
+            config = {'settings': {
+                'model': 'model-a', 'embedding_api_url': 'http://example.test/v1',
+                'embedding_content_base_url': 'http://example.test',
+                'replacement_base_url': 'https://site.test', 'embeddings_dir': directory,
+            }}
+            sitemap = b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://www.site.test/post</loc></url></urlset>'
+            with patch.dict(os.environ, {}, clear=True), patch('generate_embeddings.toml.load', return_value=config), \
+                 patch('generate_embeddings.get_page_content', return_value=sitemap), \
+                 patch('generate_embeddings.get_embedding') as embedding:
+                generate_embeddings.main()
+            embedding.assert_not_called()
+            self.assertEqual(list(Path(directory).iterdir()), [])
 
     def test_cache_reuses_only_same_content_and_model(self):
         with tempfile.TemporaryDirectory() as directory:
