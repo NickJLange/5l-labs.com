@@ -5,6 +5,15 @@
   z-index: 2147483647;
 }
 
+@media (max-width: 996px) {
+  .badgeWrapper {
+    position: static;
+    align-self: flex-start;
+    margin: 20px;
+    z-index: auto;
+  }
+}
+
 .badgeLink {
   display: flex;
   align-items: center;
