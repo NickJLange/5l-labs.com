@@ -36,6 +36,9 @@ time uv pip sync --python .venv/bin/python scripts/requirements.lock
 echo 'Installing browser used by portable UI tests...'
 # --with-deps needs root for system libraries; environments that already ship
 # them (e.g. Amp orbs) fall back to the plain browser download.
-time npx playwright install --with-deps chromium 2>/dev/null || time npx playwright install chromium
+time npx playwright install --with-deps chromium || {
+    echo 'Retrying without --with-deps (system libraries must already be present)...'
+    time npx playwright install chromium
+}
 npm run prepare:site
 echo 'Ready. Start previews with amp orb services ensure.'

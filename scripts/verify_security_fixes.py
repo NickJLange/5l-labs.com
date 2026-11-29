@@ -370,8 +370,8 @@ class ResponseAndCacheTests(unittest.TestCase):
                 self.assertEqual(generate_embeddings.get_embedding('hello', 'http://example.test', '', 'model-a'), expected)
 
     def test_sitemap_host_mismatch_fails_fast(self):
-        # A sitemap host different from replacement_base_url must abort with a clear
-        # error instead of silently skipping every URL.
+        # A sitemap origin different from replacement_base_url must abort with a
+        # clear error and a nonzero exit instead of silently skipping every URL.
         with tempfile.TemporaryDirectory() as directory:
             config = {'settings': {
                 'model': 'model-a', 'embedding_api_url': 'http://example.test/v1',
@@ -382,9 +382,15 @@ class ResponseAndCacheTests(unittest.TestCase):
             with patch.dict(os.environ, {}, clear=True), patch('generate_embeddings.toml.load', return_value=config), \
                  patch('generate_embeddings.get_page_content', return_value=sitemap), \
                  patch('generate_embeddings.get_embedding') as embedding:
-                generate_embeddings.main()
+                with self.assertLogs('generate_embeddings', level='ERROR') as logs:
+                    with self.assertRaises(SystemExit):
+                        generate_embeddings.main()
             embedding.assert_not_called()
             self.assertEqual(list(Path(directory).iterdir()), [])
+            self.assertTrue(
+                any('replacement_base_url' in line for line in logs.output),
+                f"expected the fail-fast guard's error, got: {logs.output}",
+            )
 
     def test_cache_reuses_only_same_content_and_model(self):
         with tempfile.TemporaryDirectory() as directory:

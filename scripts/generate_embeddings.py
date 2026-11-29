@@ -5,6 +5,7 @@ import logging
 import os
 import hashlib
 import re
+import sys
 from datetime import datetime
 
 try:
@@ -405,16 +406,21 @@ def main():
         logger.warning("No URLs found in sitemap")
         return
 
-    # Fail fast when the sitemap host and replacement_base_url disagree, instead of
+    # Fail fast when the sitemap origin and replacement_base_url disagree, instead of
     # silently skipping every URL (e.g. sitemap uses www.5l-labs.com but the config
-    # recorded the apex domain).
-    if not any(u.startswith(replacement_base_url) for u in urls):
+    # recorded the apex domain). Compare parsed origins so lookalike suffix hosts
+    # (site.test.evil) cannot pass a plain prefix check.
+    base_origin = urlparse(replacement_base_url)
+    if not any(
+        (urlparse(u).scheme, urlparse(u).netloc) == (base_origin.scheme, base_origin.netloc)
+        for u in urls
+    ):
         logger.error(
-            f"No sitemap URLs start with replacement_base_url '{replacement_base_url}'. "
+            f"No sitemap URLs share the origin of replacement_base_url '{replacement_base_url}'. "
             "Set replacement_base_url in scripts/config.toml to the site URL used by the "
             "built sitemap (see url in docusaurus.config.js, e.g. https://www.5l-labs.com)."
         )
-        return
+        sys.exit(1)
 
     logger.info(f"Found {len(urls)} URLs in sitemap")
 

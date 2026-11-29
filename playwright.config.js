@@ -17,6 +17,8 @@ module.exports = defineConfig({
     webServer: process.env.PLAYWRIGHT_BASE_URL ? undefined : {
         // Builds first so a fresh checkout works and a stale build is never tested silently.
         command: 'npm run build && npm run serve -- --host 127.0.0.1 --port 4173 --no-open',
+        // The build runs inside the webServer command, which defaults to a 60s timeout.
+        timeout: 300_000,
         url: 'http://127.0.0.1:4173',
         reuseExistingServer: false,
     },

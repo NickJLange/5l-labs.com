@@ -12,7 +12,9 @@ embedding_content_base_url = "http://localhost:3000"
 
 # The public base URL to replace the `embedding_content_base_url` with.
 # This makes the embedding URIs point to the production site.
-# It must match the `url` in docusaurus.config.js, which the built sitemap uses.
+# It must match the `url` in docusaurus.config.js (currently
+# https://www.5l-labs.com). It does not match yet, so embedding generation
+# fails fast until the two agree.
 replacement_base_url = "https://5l-labs.com"
 
 # The directory where individual embedding files will be saved
