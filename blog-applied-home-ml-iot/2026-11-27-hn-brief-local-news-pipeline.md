@@ -17,7 +17,7 @@ description: "HN News Summarized and Delivered Locally."
 2. The output is no longer a website. It is a folder of JSON and Markdown
 3. Hermes (could be any agent) summarizes and delivers daily, weekly and monthly breakdowns of content
 
-Code/Config is yours. This is one dataset that is part of daily "what changed in the world" to cut down on the amount of information to process upfront while still allowing me to dive-deep where I want to.
+[Code/Config is yours](https://github.com/5L-Labs/hn-brief). This is one dataset that is part of daily "what changed in the world" to cut down on the amount of information to process upfront while still allowing me to dive-deep where I want to.
 
 ## What it costs
 
