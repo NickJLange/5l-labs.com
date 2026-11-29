@@ -1,0 +1,7 @@
+services:
+  web:
+    command: ./preview.sh
+    health: /
+    portal:
+      title: 5L Labs development preview
+      description: Live development preview; no deployment credentials required.

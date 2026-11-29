@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+echo 'Installing repository-pinned Node and npm (Orb adapter only)...'
+toolchain="$HOME/.local/share/5l-labs-node"
+export PATH="$toolchain/node_modules/.bin:$PATH"
+node_version="$(cat .node-version)"
+npm_package="$(node -p 'require("./package.json").packageManager')"
+if [[ "$(node --version)" != "v$node_version" || "$(npm --version)" != "${npm_package#npm@}" ]]; then
+    mkdir -p "$toolchain"
+    if [[ ! -f "$toolchain/package.json" ]]; then
+        printf '%s\n' '{"private":true}' > "$toolchain/package.json"
+    fi
+    # Recent npm requires approval for the Node binary installer's lifecycle script.
+    npm pkg set --prefix "$toolchain" --json 'allowScripts.node=true'
+    npm install --prefix "$toolchain" --no-audit --no-fund "node@$node_version" "$npm_package"
+fi
+
+# Later tool calls and supervised services run in separate login shells.
+profile_line='export PATH="$HOME/.local/share/5l-labs-node/node_modules/.bin:$PATH"'
+touch "$HOME/.bash_profile"
+if ! grep -Fqx "$profile_line" "$HOME/.bash_profile"; then
+    printf '\n%s\n' "$profile_line" >> "$HOME/.bash_profile"
+fi
+
+echo 'Installing locked website dependencies...'
+time npm ci --no-audit --no-fund
+echo 'Installing optional Python test/editorial dependencies...'
+if [[ ! -x .venv/bin/python ]]; then
+    uv venv .venv
+fi
+time uv pip sync --python .venv/bin/python scripts/requirements.lock
+echo 'Installing browser used by portable UI tests...'
+time npx playwright install chromium
+npm run prepare:site
+echo 'Ready. Start previews with amp orb services ensure.'
