@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-15T00:00:00.000Z",
+    "dateLabel": "2026-12-15",
+    "title": "Cutting the Cloud Cord - Freeing a Smart Lamp and Fan (Mostly)",
+    "area": "self-hosted-iot",
+    "type": "writing",
+    "url": "/self-hosted-iot/cutting-the-cloud-cord-lighting",
+    "excerpt": "Taking a cloud-dependent smart lamp and fan to local control: a rootless cloudcutter, a bricked lamp rescued without wires, and a chip that wasn't what the internet said it was."
+  },
+  {
     "date": "2026-11-27T00:00:00.000Z",
     "dateLabel": "2026-11-27",
     "title": "HN Brief - More Local, More Private",
