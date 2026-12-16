@@ -1,6 +1,6 @@
 {
-  "date": "2026-11-27T00:00:00.000Z",
-  "title": "HN Brief - More Local, More Private",
-  "content": "HN News Summarized and Delivered Locally.",
-  "url": "/applied-home-ml-iot/hn-brief-local-news-pipeline"
+  "date": "2026-12-15T00:00:00.000Z",
+  "title": "Cutting the Cloud Cord - Freeing a Smart Lamp and Fan (Mostly)",
+  "content": "Taking a cloud-dependent smart lamp and fan to local control: a rootless cloudcutter, a bricked lamp rescued without wires, and a chip that wasn't what the internet said it was.",
+  "url": "/self-hosted-iot/cutting-the-cloud-cord-lighting"
 }
