@@ -74,6 +74,8 @@ That evening, the first real configuration OTA - which included a buggy custom c
 
 Here's the thing about ESPHome: it has a rescue hatch, and it doesn't need wires. Reboot the device enough times in a row and it decides something is badly wrong and enters **safe mode** - a minimal build that keeps Wi-Fi and the OTA port alive and waits for help. So: power-cycle the lamp eleven or twelve times, fifteen to twenty seconds of off each round, each failed boot eating itself within a minute. Leave it powered. Safe mode takes the door, holding it open for about five minutes. Upload a known-good rescue image. Lamp alive again, zero wires touched.
 
+A safety note before anyone tries this at home: **never cycle a ceiling fixture while standing at height.** I did every one of those power cycles from the floor, because the lamp sits behind a remotely controlled circuit - a Tasmota smart plug on its socket - which doubled as the safe switching method. If your fixture isn't on a switch or plug you can control remotely, use a properly rated remote switch or get qualified help; a crashed lamp is replaceable, you are not.
+
 What the brick bought, besides adrenaline: a discipline. From then on, every firmware write went through an explicit approval that named the build's hash, the hash was re-verified seconds before upload, and a second AI reviewed each diff against ESPHome's source before anything touched the device. Also: credentials that appear in a working transcript are burned credentials - the IoT network's password got rotated the same night.
 
 FIXME: photos of the board and chip markings, if you can get them.
@@ -92,7 +94,7 @@ Community precedent said otherwise. The same Tuya module ships in a near-twin Fe
 
 The last mile was a one-root-cause bug in ESPHome's generic 10-bit two-wire driver: it toggles the data pin to input around the ninth clock pulse to sample an ACK, and this chip doesn't assert ACKs - it accepts a frame, then goes deaf. The fix was to keep the data pin an output through the ACK clock. Twenty-four consecutive on/off transitions, verified two ways (the device's own API state, and a camera pointed at the lamp - with the gotcha that auto night mode changes a camera's exposure and makes "is it brighter" ambiguous; demand settled captures). Timing tweaks turned out to be unnecessary; the ACK change alone took it from dead to 24/24.
 
-That three-line fix is [ESPHome PR #23939](https://github.com/esphome/esphome/pull/23939), under review. The RGB+CCT side of the final build needed no changes at all - stock ESPHome drove it fine once it knew the right driver.
+That three-line fix is [ESPHome PR #23939](https://github.com/esphome/esphome/pull/23939), under review - it lives in the shared 10-bit two-wire driver, so any SM2335-based light benefits, not just mine. One distinction worth keeping straight: the chip has RGB channels, but this fixture only wires up its two white channels (cold and warm) - the color channels are unused in this product, which is why the final config is a plain cold/warm-white light.
 
 ## Guardrails: two AIs and a hash
 
