@@ -94,7 +94,7 @@ Community precedent said otherwise. The same Tuya module ships in a near-twin Fe
 
 The last mile was a one-root-cause bug in ESPHome's generic 10-bit two-wire driver: it toggles the data pin to input around the ninth clock pulse to sample an ACK, and this chip doesn't assert ACKs - it accepts a frame, then goes deaf. The fix was to keep the data pin an output through the ACK clock. Twenty-four consecutive on/off transitions, verified two ways (the device's own API state, and a camera pointed at the lamp - with the gotcha that auto night mode changes a camera's exposure and makes "is it brighter" ambiguous; demand settled captures). Timing tweaks turned out to be unnecessary; the ACK change alone took it from dead to 24/24.
 
-That three-line fix is [ESPHome PR #23939](https://github.com/esphome/esphome/pull/23939), under review - it lives in the shared 10-bit two-wire driver, so any SM2335-based light benefits, not just mine. One distinction worth keeping straight: the chip has RGB channels, but this fixture only wires up its two white channels (cold and warm) - the color channels are unused in this product, which is why the final config is a plain cold/warm-white light.
+That three-line fix is [ESPHome PR #23939](https://github.com/esphome/esphome/pull/23939), under review - it lives in the shared 10-bit two-wire driver on the LibreTiny (Beken-family) path, so other SM2335-based Tuya lights on those chips benefit, not just mine. One distinction worth keeping straight: the chip has RGB channels, but this fixture only wires up its two white channels (cold and warm) - the color channels are unused in this product, which is why the final config is a plain cold/warm-white light.
 
 ## Guardrails: two AIs and a hash
 
