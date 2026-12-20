@@ -28,7 +28,7 @@ A "smart" ceiling light that stops working when a vendor's server sneezes isn't 
 
 FIXME: one plain-English paragraph on what "cloud-dependent" means for a lamp - pair it with the vendor's app, and every on/off, dim, and color command takes a round trip through someone else's server, which is also the only thing that can ever revoke the whole arrangement.
 
-One constraint shaped the whole project: the lamp is mounted ~12 feet up, and it was not coming down. Everything - flashing, bricking, rescuing, debugging - had to happen over Wi-Fi, with me on a step stool toggling power when asked.
+One constraint shaped the whole project: the lamp is mounted ~12 feet up, and it was not coming down. Everything - flashing, bricking, rescuing, debugging - had to happen over Wi-Fi, with power cycled remotely from the floor through the smart plug on its socket when asked.
 
 ## The path
 
